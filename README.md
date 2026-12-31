@@ -34,7 +34,7 @@
 
 ## Overview
 
-DNScope is a comprehensive, command-line DNS recon tool written in Python. It is ideal for learning DNS enumeration, network reconnaissance, and web fingerprinting in a controlled, educational environmens.
+DNScope is a comprehensive, command-line DNS recon tool written in Python. It is ideal for learning DNS enumeration, network reconnaissance, and web fingerprinting in a controlled, educational environment.
 
 ---
 
@@ -47,7 +47,7 @@ DNScope is a comprehensive, command-line DNS recon tool written in Python. It is
 | **GeoIP & WHOIS** | Get country, city, ISP, ASN, and org info for the resolved IP |
 | **SSL/TLS** | Retrieve certificate details: issuer, SANs, validity dates, serial |
 | **HTTP/HTTPS Probe** | Deep web fingerprinting — tech stack, server headers, redirects, cookies |
-| **Tech Detection** | Identify 20+ technologies: WordPress, Laravel, React, Nginx, Cloudflare, AWS, and more |
+| **Tech Detection** | Identify 20 technologies: WordPress, Laravel, React, Nginx, Cloudflare, AWS, and more |
 | **Security Headers** | Audit for HSTS, CSP, X-Frame-Options, Referrer-Policy, etc. |
 | **Cookie Audit** | Flag cookies missing Secure or HttpOnly attributes |
 | **Email Security** | Check SPF, DMARC, and DKIM records across common selectors |
@@ -56,7 +56,7 @@ DNScope is a comprehensive, command-line DNS recon tool written in Python. It is
 | **Port Scanner** | Threaded TCP scan of 18 common ports with service name labels |
 | **Passive Subdomains** | Enumerate subdomains via crt.sh certificate transparency logs |
 | **Subdomain Brute-Force** | Multi-threaded wordlist-based subdomain discovery |
-| **Custom Nameserver** | Route all DNS queries through a specified nameserver |
+| **Custom Nameserver** | Send DNS lookups through a specified nameserver (HTTP and SSL connections still use the system resolver) |
 | **JSON / CSV Export** | Save full reports in structured formats |
 
 ---
@@ -259,7 +259,7 @@ Opens a raw TLS socket and pulls the server certificate — issuer, subject, SAN
 Sends a GET request to both `http://` and `https://` endpoints and extracts:
 - Page title, status code, content length
 - Server and X-Powered-By headers
-- Technology stack (20+ signature patterns)
+- Technology stack (20 technology signatures)
 - Security header audit (HSTS, CSP, X-Frame-Options, etc.)
 - Cookie flag audit (Secure, HttpOnly)
 - Redirect chain
