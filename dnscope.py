@@ -139,9 +139,12 @@ def print_err(msg):
 
 def lookup_record(domain, record_type, nameserver=None):
     """Query a DNS record; optionally against a custom nameserver."""
+    if record_type == "DMARC":   # not a real record type: it is a TXT record at _dmarc.<domain>
+        domain, record_type = f"_dmarc.{domain}", "TXT"
     try:
-        resolver = dns.resolver.Resolver()
+        resolver = dns.resolver.get_default_resolver()
         if nameserver:
+            resolver = dns.resolver.Resolver()
             resolver.nameservers = [socket.gethostbyname(nameserver)]
         answers = resolver.resolve(domain, record_type, lifetime=5)
         return [str(r) for r in answers]
@@ -153,10 +156,32 @@ def lookup_record(domain, record_type, nameserver=None):
         return []
 
 
+CUSTOM_DNS = False
+
+
+def use_nameserver(nameserver):
+    """Send all of DNScope's DNS lookups to one nameserver."""
+    global CUSTOM_DNS
+    dns.resolver.get_default_resolver().nameservers = [socket.gethostbyname(nameserver)]
+    CUSTOM_DNS = True
+
+
+def resolve_ip(host):
+    """Return the IPv4 address of a host, honouring --nameserver."""
+    try:
+        ipaddress.ip_address(host)
+        return host
+    except ValueError:
+        pass
+    if CUSTOM_DNS:
+        return str(dns.resolver.resolve(host, "A", lifetime=5)[0])
+    return socket.gethostbyname(host)
+
+
 def reverse_dns(ip_or_domain):
     """Resolve PTR record for a domain or IP."""
     try:
-        ip = socket.gethostbyname(ip_or_domain)
+        ip = resolve_ip(ip_or_domain)
         rev_name = dns.reversename.from_address(ip)
         answers = dns.resolver.resolve(rev_name, "PTR", lifetime=5)
         return ip, [str(x) for x in answers]
@@ -200,7 +225,8 @@ def zone_transfer(domain):
     for ns in ns_records:
         ns = ns.rstrip(".")
         try:
-            z = dns.zone.from_xfr(dns.query.xfr(ns, domain, timeout=5))
+            ns_ip = resolve_ip(ns)   # xfr() needs an IP address, not a hostname
+            z = dns.zone.from_xfr(dns.query.xfr(ns_ip, domain, timeout=5, lifetime=15))
             records = []
             for name, node in z.nodes.items():
                 records.append(str(name))
@@ -309,7 +335,8 @@ def get_ssl_info(domain, port=443):
 
 def detect_technologies(headers, body):
     """Signature-based tech detection."""
-    combined = " ".join(headers.values()) + " " + body
+    header_text = "\n".join(f"{k}: {v}" for k, v in headers.items())
+    combined = header_text + "\n" + body
     detected = []
     for tech, patterns in TECH_SIGNATURES.items():
         for pat in patterns:
@@ -375,7 +402,7 @@ def probe_url(url, domain):
             cookies.append({
                 "name"    : ck.name,
                 "secure"  : ck.secure,
-                "httponly": ck.has_nonstandard_attr("HttpOnly"),
+                "httponly": any(k.lower() == "httponly" for k in ck._rest),
             })
 
         return {
@@ -417,7 +444,7 @@ def check_web(domain):
 
 def resolve_host(host):
     try:
-        ip = socket.gethostbyname(host)
+        ip = resolve_ip(host)
         return host, ip
     except Exception:
         return host, None
@@ -465,7 +492,7 @@ def crt_sh_subdomains(domain):
             name = entry.get("name_value", "")
             for sub in name.split("\n"):
                 sub = sub.strip().lstrip("*.")
-                if domain in sub:
+                if sub == domain or sub.endswith(f".{domain}"):
                     subs.add(sub)
         return sorted(subs)
     except Exception:
@@ -682,7 +709,7 @@ def run_ports(domain, ports, report):
     print_section("PORT SCAN")
     ip = None
     try:
-        ip = socket.gethostbyname(domain)
+        ip = resolve_ip(domain)
     except Exception:
         print_err("Could not resolve domain for port scan.")
         return
@@ -777,6 +804,12 @@ Examples:
 
     print(f"\n  {c(C.BOLD, 'Target')} : {c(C.YELLOW, domain)}")
     print(f"  {c(C.BOLD, 'Date')}   : {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+
+    if args.nameserver:
+        try:
+            use_nameserver(args.nameserver)
+        except OSError:
+            parser.error(f"cannot resolve nameserver: {args.nameserver}")
 
     report = {
         "target"    : domain,
